@@ -1,0 +1,17 @@
+{
+  "name": "@dreamnet/erc8183-evaluator",
+  "version": "0.3.0",
+  "description": "Zero-dependency ERC-8183 independent evaluator & ERC-8004 Validation Registry receipt verifier (Ed25519 + RFC-8785 JCS, Base Sepolia testnet-first).",
+  "type": "module",
+  "license": "MIT",
+  "main": "./src/evaluator.mjs",
+  "exports": {
+    ".": "./src/evaluator.mjs"
+  },
+  "scripts": {
+    "test": "node --test --test-concurrency=4 test/evaluator.test.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
