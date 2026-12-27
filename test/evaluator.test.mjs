@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import {
   canonicalJson,
   evaluateAndSignReceipt,
@@ -96,4 +100,33 @@ test('04. Hardened invariants: rejects null exit_code, impossible calendar dates
   const protoReceipt = JSON.parse('{"__proto__":{"polluted":true}}');
   Object.assign(protoReceipt, base);
   assert.equal(verifyReceiptOffline(protoReceipt).ok, false);
+});
+
+test('05. CLI --verify accepts valid PASS receipt + deliverable (exit 0) and rejects tampered deliverable (exit 1)', () => {
+  const kp = generateEvaluatorKeypair();
+  const payload = Buffer.from('cli-deliverable-v030', 'utf8');
+  const out = evaluateAndSignReceipt({
+    escrowContract: ESCROW, jobId: '101', clientAddress: CLIENT, providerAddress: PROVIDER, evaluatorAddress: EVALUATOR,
+    evaluatorPrivateKey: kp.privateKey, evaluatorPublicKeyHex: kp.publicKeyHex, deliverableBytes: payload,
+    checksRun: [{ name: 'cli-check', exit_code: 0 }],
+  });
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'erc8183-cli-'));
+  try {
+    const receiptPath = path.join(tmpDir, 'receipt.json');
+    const goodDeliv = path.join(tmpDir, 'deliverable.bin');
+    const badDeliv = path.join(tmpDir, 'tampered.bin');
+    fs.writeFileSync(receiptPath, JSON.stringify(out.receipt, null, 2), 'utf8');
+    fs.writeFileSync(goodDeliv, payload);
+    fs.writeFileSync(badDeliv, Buffer.from('tampered-bytes', 'utf8'));
+
+    const passRun = spawnSync(process.execPath, ['src/evaluator.mjs', '--verify', receiptPath, goodDeliv], { encoding: 'utf8' });
+    assert.equal(passRun.status, 0);
+    assert.equal(JSON.parse(passRun.stdout).ok, true);
+
+    const failRun = spawnSync(process.execPath, ['src/evaluator.mjs', '--verify', receiptPath, badDeliv], { encoding: 'utf8' });
+    assert.equal(failRun.status, 1);
+    assert.equal(JSON.parse(failRun.stdout).ok, false);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });

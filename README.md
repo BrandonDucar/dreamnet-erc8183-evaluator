@@ -9,6 +9,16 @@
 npm test
 ```
 
+## CLI Offline Verification (`--verify`)
+Verify any saved `dreamnet.erc8183-eval-receipt.v1` JSON file (and optional deliverable artifact) completely offline with zero network calls:
+```bash
+node src/evaluator.mjs --verify path/to/receipt.json [path/to/deliverable.bin]
+```
+Exits `0` with `{ "ok": true, "verdict": "PASS"|"REJECT", "receipt_sha256": "..." }` on valid receipts, and exits `1` fail-closed on any signature, schema, COI, timestamp, or deliverable digest mismatch.
+
+## `/verify` Browser Schema Note
+`dreamnet.erc8183-eval-receipt.v1` uses the same RFC-8785 JCS + Ed25519 offline verification primitives as [dreamnet.ink/verify](https://dreamnet.ink/verify) (a zero-telemetry browser verifier). Use `verifyReceiptOffline()` or `node src/evaluator.mjs --verify` for full ERC-8183 escrow-specific checks (pairwise role separation, `chain_id` allowlist `[84532]`, `checks_run` verdict consistency, and deliverable SHA-256 binding).
+
 ## 5-Line API Usage
 ```js
 import { generateEvaluatorKeypair, evaluateAndSignReceipt, verifyReceiptOffline } from './src/evaluator.mjs';

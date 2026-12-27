@@ -3,6 +3,8 @@
 // real-calendar RFC-3339 timestamps, RFC-8785 canonical JSON, and offline Ed25519 verification.
 
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import { pathToFileURL } from 'node:url';
 
 export const ALLOWED_CHAIN_IDS = Object.freeze([84532]);
 export const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
@@ -273,4 +275,28 @@ export function verifyReceiptOffline(receipt, deliverableBytes = null) {
   } catch (err) {
     return { ok: false, error: err.message };
   }
+}
+
+export function runVerifyCli(argv = process.argv.slice(2)) {
+  const idx = argv.indexOf('--verify');
+  if (idx === -1 || !argv[idx + 1]) {
+    return { exitCode: 2, output: { ok: false, error: 'USAGE: node src/evaluator.mjs --verify <receipt.json> [deliverable-file]' } };
+  }
+  const receiptPath = argv[idx + 1];
+  const deliverablePath = argv[idx + 2] && !argv[idx + 2].startsWith('--') ? argv[idx + 2] : null;
+  try {
+    const raw = fs.readFileSync(receiptPath, 'utf8');
+    const parsed = JSON.parse(raw);
+    const deliverableBytes = deliverablePath ? fs.readFileSync(deliverablePath) : null;
+    const res = verifyReceiptOffline(parsed, deliverableBytes);
+    return { exitCode: res.ok ? 0 : 1, output: res };
+  } catch (err) {
+    return { exitCode: 1, output: { ok: false, error: err.message } };
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const { exitCode, output } = runVerifyCli(process.argv.slice(2));
+  process.stdout.write(JSON.stringify(output, null, 2) + '\n');
+  process.exit(exitCode);
 }
